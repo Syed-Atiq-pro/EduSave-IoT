@@ -1,42 +1,26 @@
-# ESP32-S3 Firmware — DFRobot AI Camera Person Detection
+# ESP32-S3 firmware
 
-`DFRobot_Person_Detection.ino` runs on-device **Edge Impulse** person detection on the **DFRobot ESP32-S3 AI Camera V1.1 (OV3660)**, drives a status LED and active-low fan/light relay, and exposes a local Wi-Fi HTTP API for the React control panel.
+The Arduino sketch targets a DFRobot ESP32-S3 AI Camera with OV3660 and PSRAM. It captures frames, runs the exported Edge Impulse person classifier, and controls a detection LED and an active-low relay input.
 
-## Hardware Pin Map
+## Prepare and flash
 
-| Signal | GPIO | Notes |
-| :--- | :---: | :--- |
-| Detection LED | `GPIO 3` | HIGH when person detected |
-| Relay Input (`IN`) | `GPIO 43` | **ACTIVE LOW** (`RELAY_ACTIVE_LOW true`) |
-| Camera `XCLK` | `GPIO 5` | 20 MHz |
-| Camera `SDA` / `SCL` | `GPIO 8` / `9` | SCCB I²C |
-| Camera `VSYNC` / `HREF` / `PCLK` | `GPIO 1` / `2` / `15` | Sync signals |
-| Camera `Y2..Y9` | `4, 6, 7, 14, 17, 21, 18, 16` | 8-bit parallel data |
+1. Install the ESP32 Arduino board package and select the matching DFRobot board with PSRAM enabled.
+2. Install an exported Edge Impulse Arduino library providing `Person_Detection_inferencing.h`. The model library is not included.
+3. Set `WIFI_SSID` and `WIFI_PASSWORD` locally in the sketch. Keep those values out of commits.
+4. Upload `DFRobot_Person_Detection.ino` and open Serial Monitor at 115200 baud.
+5. Enter the printed IP address in the local control panel.
 
-> **Safety Warning:** Never connect a fan or AC load directly to GPIO 43. GPIO 43 drives the **relay module control input (`IN`)** only. Switch external load power through the relay's `COM`/`NO` terminals using properly rated hardware.
+## Connections
 
-## Edge Impulse Model Specs
+| Signal | GPIO |
+| --- | --- |
+| Detection LED | 3 |
+| Relay control input | 43, active low |
 
-Exported from the `Person_Detection_inferencing` Arduino library (v1.0.2, Edge Impulse Studio v1.53.5):
-- **Model Type:** Image classification (INT8 quantized TFLite)
-- **Input Size:** `96 × 96` RGB (`27,648` features)
-- **Labels:** `["non_person", "person"]`
-- **Threshold:** `0.60` (`PERSON_THRESHOLD`)
-- **Interval:** `700 ms`
+Camera pin assignments are defined in the sketch. Verify the board revision and relay input compatibility before wiring. Use rated isolation and qualified personnel for mains loads. Never connect a load directly to a GPIO.
 
-> **Note:** The raw Edge Impulse SDK ZIP (~5.5 MB, licensed under Edge Impulse ToS) is not bundled directly inside this repository. Export your own Arduino library from Edge Impulse and install it in `Arduino/libraries/` with header `Person_Detection_inferencing.h`.
+## Device API
 
-## Local HTTP API (Port 80)
+`GET /api/status` returns detection and relay state. `POST /api/control` accepts compact JSON such as `{"mode":"auto"}` or `{"mode":"manual","relay":true}`. The parser checks compact string patterns, so preserve the shown formatting.
 
-| Method | Endpoint | Body / Response |
-| :--- | :--- | :--- |
-| `GET` | `/api/status` | `{"connected":true,"mode":"AUTO","personDetected":true,"confidence":0.87,"relayOn":true,"ledOn":true,"ip":"192.168.1.50"}` |
-| `POST` | `/api/control` | `{"mode":"auto"}` or `{"mode":"manual","relay":true}` |
-
-## Flashing Steps
-
-1. Install the ESP32 Arduino board package and select the **DFRobot ESP32-S3 AI Camera** profile (with **PSRAM enabled**).
-2. Install your exported `Person_Detection_inferencing` library into `Arduino/libraries/`.
-3. Update `WIFI_SSID` and `WIFI_PASSWORD` inside `DFRobot_Person_Detection.ino`.
-4. Upload and open Serial Monitor at `115200` baud to read the ESP32's IP address.
-5. Open `control-panel/`, enter `http://<ESP32-IP>`, and click **Save**.
+The sketch uses a 0.60 person threshold and a 700 ms inference interval. The local API has no application authentication. Keep it on a trusted network.
